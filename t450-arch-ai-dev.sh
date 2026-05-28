@@ -57,30 +57,13 @@ fi
 section "3 / ThinkPad T450 — залізна оптимізація"
 sudo pacman -S --noconfirm --needed \
   intel-ucode thermald tlp tlp-rdw \
-  acpi_call thinkfan powertop \
+  acpi_call powertop \
   libva-intel-driver intel-media-driver \
   xf86-video-intel mesa
 
 # TLP — основа енергозбереження
 sudo systemctl enable --now tlp
 sudo systemctl enable --now thermald
-
-# thinkfan конфіг (базовий для T450)
-if [[ ! -f /etc/thinkfan.conf ]]; then
-  sudo tee /etc/thinkfan.conf > /dev/null <<'THINKFAN'
-tp_fan /proc/acpi/ibm/fan
-hwmon /sys/class/hwmon
-
-(0, 0,  60)
-(1, 55, 65)
-(2, 60, 70)
-(3, 65, 75)
-(4, 70, 80)
-(5, 75, 85)
-(7, 80, 32767)
-THINKFAN
-  sudo systemctl enable --now thinkfan
-fi
 
 # Trackpoint + тачпад налаштування
 sudo tee /etc/udev/rules.d/10-trackpoint.rules > /dev/null <<'UDEV'
@@ -94,7 +77,7 @@ ok "ThinkPad оптимізовано"
 section "4 / Dev-інструменти"
 sudo pacman -S --noconfirm --needed \
   git git-lfs neovim tmux btop htop \
-  ripgrep fd bat fzf eza delta \
+  ripgrep fd bat fzf eza \
   wget curl unzip jq yq \
   openssh tailscale \
   python python-pip uv \
@@ -105,8 +88,32 @@ sudo pacman -S --noconfirm --needed \
 
 yay -S --noconfirm --needed \
   lazygit lazydocker \
+  git-delta \
   python-poetry \
   nvim-lazy 2>/dev/null || true
+
+# thinkfan з AUR (для T450)
+yay -S --noconfirm --needed thinkfan 2>/dev/null || true
+if command -v thinkfan &>/dev/null && [[ ! -f /etc/thinkfan.yaml ]]; then
+  sudo tee /etc/thinkfan.yaml > /dev/null <<'THINKFANYAML'
+sensors:
+  - tpacpi: /proc/acpi/ibm/thermal
+    indices: [1, 2, 3, 4, 5, 6, 7, 8]
+
+fans:
+  - tpacpi: /proc/acpi/ibm/fan
+
+levels:
+  - [0, 0, 60]
+  - [1, 55, 65]
+  - [2, 60, 70]
+  - [3, 65, 75]
+  - [4, 70, 80]
+  - [5, 75, 85]
+  - [7, 80, 32767]
+THINKFANYAML
+  sudo systemctl enable --now thinkfan
+fi
 
 ok "Dev-інструменти встановлено"
 
@@ -204,7 +211,7 @@ if $INSTALL_ZSH; then
   fi
 
   if [[ "$SHELL" != "$(which zsh)" ]]; then
-    chsh -s "$(which zsh)" "$USER"
+    sudo chsh -s "$(which zsh)" "$USER"
     info "Shell змінено на zsh (потрібен перелогін)"
   fi
 
